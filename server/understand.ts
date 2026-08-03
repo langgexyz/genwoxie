@@ -229,7 +229,6 @@ export async function understandAudio(
   audioB64: string,
   format: string,
   cfg: UnderstandConfig,
-  priorTranscript = "", // 追问模式:上一轮(同音字未定)的转写,两句合并消歧
 ): Promise<UnderstandOutcome> {
   // 默认两路混合(user 实测 28.7s 后拍板弃全同步三路):ASR 转写作参考喂给
   // omni 互相印证(eval 17/18,p50 1.7s,噪音例可修对)。配了 arbiter 才升级
@@ -242,7 +241,7 @@ export async function understandAudio(
     return { result: { char: "", context: "" }, transcript: "", arbitrated: false };
   }
   const transcript = (await transcribe(audioB64, format, cfg).catch(() => "")).trim().slice(0, 100);
-  const omniResult = await omniListen(audioB64, format, cfg, transcript, priorTranscript);
+  const omniResult = await omniListen(audioB64, format, cfg, transcript);
 
   if (cfg.arbiter) {
     const verdict = await arbitrate(transcript, omniResult, cfg.arbiter);
@@ -257,17 +256,10 @@ async function omniListen(
   format: string,
   cfg: UnderstandConfig,
   transcript: string,
-  priorTranscript = "",
 ): Promise<UnderstandResult> {
-  let prompt = transcript
+  const prompt = transcript
     ? `${UNDERSTAND_PROMPT}\n专职语音识别对这段音频的参考转写(可能有错,与你自己听到的互相印证):"${transcript.replaceAll('"', "'")}"`
     : UNDERSTAND_PROMPT;
-  if (priorTranscript) {
-    prompt +=
-      `\n重要:上一句孩子问过"${priorTranscript.replaceAll('"', "'")}",那一轮的同音字没能确定。` +
-      "这一句很可能是补充描述(比如说了一个带那个字的词)——若是,把两句合并,确定他真正要写的字;" +
-      "若这句明显在问一个新的字,则按新问题处理。";
-  }
 
   const body = {
     model: cfg.model ?? DEFAULT_MODEL,

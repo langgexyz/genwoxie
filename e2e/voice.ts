@@ -131,7 +131,7 @@ const correctionSpeech = await page.evaluate(() => window.lastSpeech);
 await page.waitForFunction(() => document.title.includes("城"), undefined, { timeout: 10000 });
 await page.screenshot({ path: `${out}/26-corrected.png` });
 
-// 弱证据引导:复核同意但 weak(人名类同音字) -> 语音引导换个有判别力的说法
+// 弱证据不改变本轮结果,也不把下一次录音并入本轮。
 await page.unroute("**/api/audit**");
 await page.route("**/api/audit**", (r) =>
   r.fulfill({
@@ -147,9 +147,7 @@ await mic.dispatchEvent("pointerdown");
 await page.waitForSelector("#micBtn[data-recording]", { timeout: 10000 });
 await page.waitForTimeout(700);
 await mic.dispatchEvent("pointerup");
-await page.waitForFunction(() => (window.lastSpeech ?? "").includes("有名的词"), undefined, {
-  timeout: 15000,
-});
+await page.waitForFunction(() => document.title.includes("成"), undefined, { timeout: 10000 });
 const weakHintSpeech = await page.evaluate(() => window.lastSpeech);
 
 // 场景七:真实鼠标按住 -> 拖出按钮边缘 -> 按钮外松手。浏览器抢手势曾把
@@ -210,7 +208,7 @@ const ok =
   title.includes("城") &&
   labelRestored === "按住说“小城夏天的城怎么写”" &&
   correctionSpeech === "听错啦，是城，小城夏天的城" &&
-  (weakHintSpeech ?? "").includes("有名的词") &&
+  weakHintSpeech === "成" &&
   pressReset.controlsHidden &&
   inkDuringListen === 0 &&
   driftKeptListening &&
