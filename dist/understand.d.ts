@@ -3,13 +3,11 @@ export interface UnderstandResult {
     context: string;
     auditId?: string;
 }
-export type AuditSignal = {
+export interface AuditSignal {
     kind: "correction";
     char: string;
     context: string;
-} | {
-    kind: "weak";
-};
+}
 export declare function pollAuditSignal(auditId: string, signal: AbortSignal): Promise<AuditSignal | null>;
 export declare function probeUnderstandApi(timeoutMs?: number): Promise<boolean>;
-export declare function requestUnderstand(wav: Blob, prevAuditId?: string): Promise<UnderstandResult>;
+export declare function requestUnderstand(wav: Blob): Promise<UnderstandResult>;

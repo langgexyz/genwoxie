@@ -22,8 +22,6 @@ export async function pollAuditSignal(auditId, signal) {
                     context: typeof data["context"] === "string" ? data["context"] : "",
                 };
             }
-            if (data["agree"] === true && data["weak"] === true)
-                return { kind: "weak" };
             return null;
         }
         catch {
@@ -45,14 +43,13 @@ export async function probeUnderstandApi(timeoutMs = 1500) {
         return false;
     }
 }
-export async function requestUnderstand(wav, prevAuditId = "") {
+export async function requestUnderstand(wav) {
     const res = await fetch("api/understand", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
             audio: await blobToBase64(wav),
             format: "wav",
-            ...(prevAuditId ? { prev: prevAuditId } : {}),
         }),
         signal: AbortSignal.timeout(20000),
     });

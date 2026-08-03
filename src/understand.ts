@@ -8,11 +8,12 @@ export interface UnderstandResult {
   auditId?: string; // 服务端后台复核的单号,拿它轮询纠错结果
 }
 
-// 复核信号:correction=GPT 给出纠正字(切字重写);weak=同意但证据弱
-// (人名类同音字,模型不可判,语音引导用户换个有判别力的说法)。
-export type AuditSignal =
-  | { kind: "correction"; char: string; context: string }
-  | { kind: "weak" };
+// 复核信号:GPT 给出纠正字后切字重写。
+export interface AuditSignal {
+  kind: "correction";
+  char: string;
+  context: string;
+}
 
 // 轮询后台复核:同意且证据强/超时/出错返回 null(无事发生)。
 // 孩子无感等待,不占同步链路延迟。
@@ -35,7 +36,6 @@ export async function pollAuditSignal(
           context: typeof data["context"] === "string" ? data["context"] : "",
         };
       }
-      if (data["agree"] === true && data["weak"] === true) return { kind: "weak" };
       return null;
     } catch {
       return null;
@@ -56,14 +56,13 @@ export async function probeUnderstandApi(timeoutMs = 1500): Promise<boolean> {
   }
 }
 
-export async function requestUnderstand(wav: Blob, prevAuditId = ""): Promise<UnderstandResult> {
+export async function requestUnderstand(wav: Blob): Promise<UnderstandResult> {
   const res = await fetch("api/understand", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       audio: await blobToBase64(wav),
       format: "wav",
-      ...(prevAuditId ? { prev: prevAuditId } : {}),
     }),
     signal: AbortSignal.timeout(20000),
   });
