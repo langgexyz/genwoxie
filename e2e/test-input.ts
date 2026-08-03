@@ -32,11 +32,15 @@ page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 // 无 ?test:打字框应隐藏(小朋友正式界面不出现)
 await page.goto(`${BASE_URL}/index.html`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("#testInput", { state: "attached" });
+await page.waitForSelector("#playPauseBtn.is-pause", { timeout: 20000 });
 const hiddenDefault = await page.evaluate(
   () => document.querySelector<HTMLInputElement>("#testInput")?.hidden,
 );
-const favoriteButtonHiddenInitially = await page.evaluate(
-  () => document.querySelector<HTMLButtonElement>("#favoriteBtn")?.hidden,
+const favoriteButtonInitialState = await page.evaluate(
+  () => {
+    const button = document.querySelector<HTMLButtonElement>("#favoriteBtn");
+    return { hidden: button?.hidden, saved: button?.classList.contains("is-favorite") };
+  },
 );
 
 // 带 ?test:打字框显示
@@ -149,7 +153,7 @@ console.log(
     {
       unexpectedErrors,
       hiddenDefault,
-      favoriteButtonHiddenInitially,
+      favoriteButtonInitialState,
       visibleWithParam,
       favoriteListHiddenInitially,
       title,
@@ -178,7 +182,8 @@ console.log(
 const ok =
   unexpectedErrors.length === 0 &&
   hiddenDefault === true &&
-  favoriteButtonHiddenInitially === true &&
+  favoriteButtonInitialState?.hidden === false &&
+  favoriteButtonInitialState.saved === false &&
   visibleWithParam === true &&
   favoriteListHiddenInitially === true &&
   title.includes("城") &&
@@ -188,7 +193,7 @@ const ok =
   favoriteSpeech === "记住啦" &&
   micTopBeforeFavorite === micTopAfterFavorite &&
   persistedFavorite === "城" &&
-  favoriteUiHiddenAfterReload === true &&
+  favoriteUiHiddenAfterReload === false &&
   sortedFavorites.join("") === "西城" &&
   mobileBookmark?.inLowerRight === true &&
   mobileBookmark.rightInset >= 16 &&

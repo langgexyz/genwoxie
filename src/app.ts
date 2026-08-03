@@ -126,11 +126,12 @@ function renderFavorites(removingChar = ""): void {
 }
 
 function renderFavoriteButton(): void {
-  favoriteBtn.hidden = !favoriteUiEnabled || !currentChar;
+  favoriteBtn.hidden = !currentChar;
   const saved = !!currentChar && favorites.has(currentChar);
-  favoriteBtn.classList.toggle("is-favorite", saved);
-  favoriteBtn.setAttribute("aria-label", saved ? "取消收藏这个字" : "收藏这个字");
-  favoriteBtn.title = saved ? "取消收藏这个字" : "收藏这个字";
+  const showSaved = favoriteUiEnabled && saved;
+  favoriteBtn.classList.toggle("is-favorite", showSaved);
+  favoriteBtn.setAttribute("aria-label", showSaved ? "取消收藏这个字" : "收藏这个字");
+  favoriteBtn.title = showSaved ? "取消收藏这个字" : "收藏这个字";
 }
 
 function applyGlyphTransform(): void {
@@ -668,7 +669,9 @@ playPauseBtn.addEventListener("click", togglePlayPause);
 speakBtn.addEventListener("click", () => speakOnce(buildSpeechText(currentChar, currentContext)));
 favoriteBtn.addEventListener("click", () => {
   if (!currentChar) return;
-  if (favorites.has(currentChar)) {
+  const wasAutoDemo = !favoriteUiEnabled;
+  favoriteUiEnabled = true;
+  if (!wasAutoDemo && favorites.has(currentChar)) {
     favorites.remove(currentChar);
     if (auditTarget?.char === currentChar && auditTarget.context === currentContext) auditFavorite = null;
     renderFavoriteButton();
