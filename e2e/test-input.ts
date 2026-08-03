@@ -35,6 +35,9 @@ await page.waitForSelector("#testInput", { state: "attached" });
 const hiddenDefault = await page.evaluate(
   () => document.querySelector<HTMLInputElement>("#testInput")?.hidden,
 );
+const favoriteButtonHiddenInitially = await page.evaluate(
+  () => document.querySelector<HTMLButtonElement>("#favoriteBtn")?.hidden,
+);
 
 // 带 ?test:打字框显示
 await page.goto(`${BASE_URL}/?test`, { waitUntil: "domcontentloaded" });
@@ -61,21 +64,26 @@ await page.screenshot({ path: `${out}/06-test-loaded.png` });
 
 // 字形数据 loader:查过的字应已进 localStorage 缓存(下次免网络)
 const cached = await page.evaluate(() => !!localStorage.getItem("gwx-chardata-2.0:城"));
+const micTopBeforeFavorite = await page.locator("#micBtn").boundingBox().then((box) => box?.y);
 
 // 只查询不收藏时列表不出现；点书签后才出现，且语境词随记录保存。
 await page.click("#favoriteBtn");
 await page.waitForSelector("#favoriteList:not([hidden]) .favorite-item", { timeout: 4000 });
 const firstFavorite = await page.locator("#favoriteList .favorite-item").first().textContent();
 const favoriteSpeech = await page.evaluate(() => window.lastSpeech);
+const micTopAfterFavorite = await page.locator("#micBtn").boundingBox().then((box) => box?.y);
 
-// 刷新后收藏还在；第二个字置顶，点击旧字复用加载链并朗读它保存的语境。
+// 刷新后的首屏自动演示不显示收藏；主动查第二个字后恢复历史收藏，并将新字置顶。
 await page.reload({ waitUntil: "domcontentloaded" });
 await page.waitForSelector("#testInput");
-await page.waitForSelector("#favoriteList .favorite-item", { timeout: 4000 });
-const persistedFavorite = await page.locator("#favoriteList .favorite-item").first().textContent();
+const favoriteUiHiddenAfterReload = await page.evaluate(
+  () => document.querySelector<HTMLButtonElement>("#favoriteBtn")?.hidden,
+);
 await page.fill("#testInput", "西瓜的西怎么写");
 await page.press("#testInput", "Enter");
 await page.waitForFunction(() => document.title.includes("西"), undefined, { timeout: 20000 });
+await page.waitForSelector("#favoriteList .favorite-item", { timeout: 4000 });
+const persistedFavorite = await page.locator("#favoriteList .favorite-item").filter({ hasText: "城" }).textContent();
 await page.click("#favoriteBtn");
 const sortedFavorites = await page.locator("#favoriteList .favorite-item").allTextContents();
 await page.screenshot({ path: `${out}/07-favorites-desktop.png`, fullPage: true });
@@ -88,7 +96,8 @@ const mobileBookmark = await page.evaluate(() => {
   const filled = document.querySelector<HTMLElement>(".icon-bookmark-filled");
   if (!board || !button || !outline || !filled) return null;
   return {
-    inLowerRight: button.top > board.top + board.height / 2 && button.left > board.left + board.width * 0.75,
+    inLowerRight: button.top > board.top + board.height / 2 && button.left > board.left + board.width * 0.7,
+    rightInset: board.right - button.right,
     outlineDisplay: getComputedStyle(outline).display,
     filledDisplay: getComputedStyle(filled).display,
   };
@@ -140,6 +149,7 @@ console.log(
     {
       unexpectedErrors,
       hiddenDefault,
+      favoriteButtonHiddenInitially,
       visibleWithParam,
       favoriteListHiddenInitially,
       title,
@@ -147,7 +157,10 @@ console.log(
       cached,
       firstFavorite,
       favoriteSpeech,
+      micTopBeforeFavorite,
+      micTopAfterFavorite,
       persistedFavorite,
+      favoriteUiHiddenAfterReload,
       sortedFavorites,
       mobileBookmark,
       replaySpeech,
@@ -165,6 +178,7 @@ console.log(
 const ok =
   unexpectedErrors.length === 0 &&
   hiddenDefault === true &&
+  favoriteButtonHiddenInitially === true &&
   visibleWithParam === true &&
   favoriteListHiddenInitially === true &&
   title.includes("城") &&
@@ -172,9 +186,12 @@ const ok =
   cached &&
   firstFavorite === "城" &&
   favoriteSpeech === "记住啦" &&
+  micTopBeforeFavorite === micTopAfterFavorite &&
   persistedFavorite === "城" &&
+  favoriteUiHiddenAfterReload === true &&
   sortedFavorites.join("") === "西城" &&
   mobileBookmark?.inLowerRight === true &&
+  mobileBookmark.rightInset >= 16 &&
   mobileBookmark.outlineDisplay === "none" &&
   mobileBookmark.filledDisplay === "block" &&
   replaySpeech === "城，小城夏天的城" &&

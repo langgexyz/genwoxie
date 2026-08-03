@@ -120,8 +120,8 @@ button:disabled {
 
 .favorite-button {
   position: absolute;
-  bottom: 18px;
-  right: -28px;
+  bottom: 26px;
+  right: 26px;
   display: grid;
   place-items: center;
   width: 46px;
@@ -284,7 +284,9 @@ button:disabled {
 }
 
 .favorite-list[hidden] {
-  display: none;
+  display: flex;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .favorite-list::-webkit-scrollbar {
@@ -504,8 +506,8 @@ button:disabled {
   }
 
   .favorite-button {
-    bottom: 18px;
-    right: -10px;
+    bottom: 26px;
+    right: 22px;
   }
 
   .mic-button {
