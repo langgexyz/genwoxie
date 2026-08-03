@@ -99,8 +99,8 @@ await page.waitForFunction(() => (window.lastSpeech ?? "").includes("没听清")
 // 正向对错另有 echo/ink/title 断言兜着,过滤不会漏真故障。
 const unexpectedErrors = errors.filter((e) => !/status of 502/.test(e));
 
-// 纠错闭环:mock 理解先返回错字「成」(带 auditId),复核端点返回纠正「城」->
-// 断言:先写了成,随后播「听错啦,是城,小城夏天的城」并切写城(动画+语音,无文字提示)
+// 纠错闭环:mock 理解先返回错字「成」(带 auditId),先收藏后才让复核端点返回
+// 纠正「城」-> 断言:收藏从错误字迁到正确字,且随后播「听错啦,是城,小城夏天的城」并切写城。
 await page.unroute("**/api/understand");
 await page.route("**/api/understand", (r) =>
   r.fulfill({
@@ -109,11 +109,14 @@ await page.route("**/api/understand", (r) =>
     body: '{"char":"成","context":"","auditId":"t-fix"}',
   }),
 );
+let correctionReady = false;
 await page.route("**/api/audit**", (r) =>
   r.fulfill({
     status: 200,
     contentType: "application/json",
-    body: '{"status":"done","agree":false,"char":"城","context":"小城夏天"}',
+    body: correctionReady
+      ? '{"status":"done","agree":false,"char":"城","context":"小城夏天"}'
+      : '{"status":"pending"}',
   }),
 );
 await page.evaluate(() => {
@@ -124,11 +127,15 @@ await page.waitForSelector("#micBtn[data-recording]", { timeout: 10000 });
 await page.waitForTimeout(700);
 await mic.dispatchEvent("pointerup");
 await page.waitForFunction(() => document.title.includes("成"), undefined, { timeout: 10000 });
+await page.click("#favoriteBtn");
+const savedWrongCharacter = await page.locator("#favoriteList .favorite-item").allTextContents();
+correctionReady = true;
 await page.waitForFunction(() => (window.lastSpeech ?? "").includes("听错啦"), undefined, {
   timeout: 15000,
 });
 const correctionSpeech = await page.evaluate(() => window.lastSpeech);
 await page.waitForFunction(() => document.title.includes("城"), undefined, { timeout: 10000 });
+const migratedFavorite = await page.locator("#favoriteList .favorite-item").allTextContents();
 await page.screenshot({ path: `${out}/26-corrected.png` });
 
 // 弱证据不改变本轮结果,也不把下一次录音并入本轮。
@@ -195,7 +202,7 @@ await mic.dispatchEvent("pointerup");
 
 console.log(
   JSON.stringify(
-    { unexpectedErrors, echoSpeech, ink, title, labelRestored, correctionSpeech, weakHintSpeech, pressReset, inkDuringListen, driftKeptListening, releasedOutsideStops, repressStartsFresh },
+    { unexpectedErrors, echoSpeech, ink, title, labelRestored, correctionSpeech, savedWrongCharacter, migratedFavorite, weakHintSpeech, pressReset, inkDuringListen, driftKeptListening, releasedOutsideStops, repressStartsFresh },
     null,
     2,
   ),
@@ -208,6 +215,9 @@ const ok =
   title.includes("城") &&
   labelRestored === "按住说“小城夏天的城怎么写”" &&
   correctionSpeech === "听错啦，是城，小城夏天的城" &&
+  savedWrongCharacter.includes("成") &&
+  migratedFavorite.includes("城") &&
+  !migratedFavorite.includes("成") &&
   weakHintSpeech === "成" &&
   pressReset.controlsHidden &&
   inkDuringListen === 0 &&

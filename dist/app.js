@@ -11,6 +11,7 @@ import { loadCharacterData } from "./chardata.js";
 import { HoldRecorder, recordingSupported } from "./recorder.js";
 import { pollAuditSignal, probeUnderstandApi, requestUnderstand } from "./understand.js";
 import { BrushSound } from "./brushsound.js";
+import { createFavoriteStore } from "./favorites.js";
 const BOARD = 640;
 const PADDING = 50;
 const SCALE = (BOARD - PADDING * 2) / 1024;
@@ -64,6 +65,9 @@ const speakBtn = mustQuery(document, "#speakBtn");
 const micBtn = mustQuery(document, "#micBtn");
 const micLabel = mustQuery(micBtn, ".mic-label");
 const testInput = mustQuery(document, "#testInput");
+const favoriteBtn = mustQuery(document, "#favoriteBtn");
+const favoriteList = mustQuery(document, "#favoriteList");
+const favorites = createFavoriteStore(window.localStorage);
 const maybeCtx = canvas.getContext("2d");
 if (!maybeCtx)
     throw new Error("2d canvas context unavailable");
@@ -79,6 +83,32 @@ let runToken = 0; // 每次重写自增,旧动画看到 token 变了就退出
 let paused = false;
 let demoState = "idle";
 const brush = new BrushSound(); // 毛笔沙沙声,随书写提按调制
+let auditFavorite = null;
+let auditTarget = null;
+function renderFavorites(removingChar = "") {
+    const saved = favorites.load();
+    favoriteList.replaceChildren();
+    favoriteList.hidden = saved.length === 0;
+    for (const favorite of saved) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "favorite-item";
+        item.textContent = favorite.char;
+        item.title = favorite.context ? `${favorite.char}，${favorite.context}的${favorite.char}` : favorite.char;
+        item.setAttribute("aria-label", `重写${item.title}`);
+        item.classList.toggle("is-current", favorite.char === currentChar);
+        item.classList.toggle("is-removing", favorite.char === removingChar);
+        item.addEventListener("click", () => void loadCharacter(favorite.char, favorite.context));
+        favoriteList.append(item);
+    }
+}
+function renderFavoriteButton() {
+    favoriteBtn.hidden = !currentChar;
+    const saved = !!currentChar && favorites.has(currentChar);
+    favoriteBtn.classList.toggle("is-favorite", saved);
+    favoriteBtn.setAttribute("aria-label", saved ? "取消收藏这个字" : "收藏这个字");
+    favoriteBtn.title = saved ? "取消收藏这个字" : "收藏这个字";
+}
 function applyGlyphTransform() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.translate(PADDING, BOARD - PADDING);
@@ -337,6 +367,8 @@ function resetToIdle() {
     totalVt = 0;
     currentChar = "";
     currentContext = "";
+    renderFavoriteButton();
+    renderFavorites();
     clearBoard();
     demoState = "idle";
     setPlayGlyph("play");
@@ -387,6 +419,8 @@ async function loadCharacter(char, context = "", speechPrefix = "") {
     }
     currentChar = char;
     currentContext = context;
+    renderFavoriteButton();
+    renderFavorites();
     document.title = `${char} · 跟我写`;
     buildTimeline(data);
     // 格子里有字了,"再看/再听"才有意义,此时才亮出次级控件(上滑淡入)
@@ -421,6 +455,8 @@ function setupRecorderInput() {
         // 按下即全新开始(幂等):上一轮的动画/语音/纠错监听全部停掉,写字区清空,
         // 上一轮仍在途的识别结果凭轮次令牌作废
         round++;
+        auditFavorite = null;
+        auditTarget = null;
         auditAbort?.abort();
         if ("speechSynthesis" in window)
             window.speechSynthesis.cancel();
@@ -461,14 +497,25 @@ function setupRecorderInput() {
     };
     // 后台复核闭环:GPT 不同意 -> 动画+语音切到对的字(旧字淡出 -> "听错啦,是X"
     // -> 重写)。孩子已经在查下一个字则放弃打扰。
-    function watchAuditCorrection(auditId, original) {
+    function watchAuditCorrection(auditId, original, originalContext) {
         auditAbort?.abort();
+        auditFavorite = null;
+        auditTarget = { char: original, context: originalContext };
         const ac = new AbortController();
         auditAbort = ac;
         void pollAuditSignal(auditId, ac.signal).then(async (sig) => {
             if (!sig || ac.signal.aborted || currentChar !== original)
                 return;
             if (sig.kind === "correction") {
+                const favoriteToMigrate = auditFavorite;
+                auditFavorite = null;
+                auditTarget = null;
+                if (favoriteToMigrate) {
+                    favorites.remove(favoriteToMigrate.char);
+                    favorites.save(sig.char, sig.context);
+                    renderFavorites(favoriteToMigrate.char);
+                    window.setTimeout(() => renderFavorites(), 190);
+                }
                 await fadeOutBoard();
                 void loadCharacter(sig.char, sig.context, "听错啦，是");
                 return;
@@ -491,7 +538,7 @@ function setupRecorderInput() {
             if (char) {
                 await loadCharacter(char, context);
                 if (auditId)
-                    watchAuditCorrection(auditId, char);
+                    watchAuditCorrection(auditId, char, context);
             }
             else {
                 speakOnce("没听清要写哪个字，再说一遍吧。");
@@ -579,10 +626,33 @@ function setupTestInput() {
 }
 playPauseBtn.addEventListener("click", togglePlayPause);
 speakBtn.addEventListener("click", () => speakOnce(buildSpeechText(currentChar, currentContext)));
+favoriteBtn.addEventListener("click", () => {
+    if (!currentChar)
+        return;
+    if (favorites.has(currentChar)) {
+        favorites.remove(currentChar);
+        if (auditTarget?.char === currentChar && auditTarget.context === currentContext)
+            auditFavorite = null;
+        renderFavoriteButton();
+        renderFavorites(currentChar);
+        window.setTimeout(() => renderFavorites(), 190);
+        speakOnce("去掉啦");
+        return;
+    }
+    const favorite = favorites.save(currentChar, currentContext).find((item) => item.char === currentChar) ?? null;
+    if (auditTarget?.char === currentChar && auditTarget.context === currentContext)
+        auditFavorite = favorite;
+    renderFavoriteButton();
+    renderFavorites();
+    if (!reducedMotion.matches)
+        favoriteBtn.animate([{ transform: "scale(1)" }, { transform: "scale(1.18)" }, { transform: "scale(1)" }], { duration: 260, easing: "ease-out" });
+    speakOnce("记住啦");
+});
 // 模块作用域不再自动挂全局,显式暴露 e2e 测试钩子(headless 无麦克风)。
 window.loadCharacter = loadCharacter;
 void setupVoiceInput();
 setupTestInput();
+renderFavorites();
 // 首屏自我介绍:自动写出按钮例句的答案——「怎么问」(例句)与「会得到什么」
 // (演示)互为问答,孩子看动画即懂,零文字教学。手势前 TTS 被浏览器静默,
 // 由下面的"首次触摸即开口"补上。

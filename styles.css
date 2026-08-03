@@ -118,6 +118,45 @@ button:disabled {
   pointer-events: none;
 }
 
+.favorite-button {
+  position: absolute;
+  top: 18px;
+  right: -28px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--paper);
+  box-shadow: 0 7px 16px rgb(37 49 66 / 0.16);
+}
+
+.favorite-button[hidden] {
+  display: none;
+}
+
+.favorite-button:active {
+  transform: scale(0.92);
+}
+
+.icon-bookmark-filled {
+  display: none;
+}
+
+.favorite-button .icon {
+  color: var(--accent);
+}
+
+.favorite-button.is-favorite .icon-bookmark-outline {
+  display: none;
+}
+
+.favorite-button.is-favorite .icon-bookmark-filled {
+  display: block;
+}
+
 .board-controls {
   position: absolute;
   bottom: 10px;
@@ -232,6 +271,61 @@ button:disabled {
   box-shadow: 0 14px 30px rgb(21 122 110 / 0.28);
   touch-action: none;
   transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.favorite-list {
+  display: flex;
+  gap: 9px;
+  min-height: 54px;
+  padding: 2px 1px;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.favorite-list[hidden] {
+  display: none;
+}
+
+.favorite-list::-webkit-scrollbar {
+  display: none;
+}
+
+.favorite-item {
+  position: relative;
+  display: grid;
+  flex: 0 0 52px;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid #d2bf9b;
+  border-radius: 8px;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image:
+    linear-gradient(to right, transparent calc(50% - 0.5px), #dfc9a5 calc(50% - 0.5px), #dfc9a5 calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), #dfc9a5 calc(50% - 0.5px), #dfc9a5 calc(50% + 0.5px), transparent calc(50% + 0.5px));
+  box-shadow: 0 4px 10px rgb(37 49 66 / 0.1);
+  font-family: "KaiTi", "STKaiti", serif;
+  font-size: 30px;
+  line-height: 1;
+}
+
+.favorite-item.is-current {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgb(21 122 110 / 0.2), 0 4px 10px rgb(37 49 66 / 0.1);
+}
+
+.favorite-item.is-removing {
+  animation: favorite-out 180ms ease-in forwards;
+}
+
+@keyframes favorite-out {
+  to {
+    opacity: 0;
+    transform: scale(0.7);
+  }
 }
 
 .mic-button:active {
@@ -407,6 +501,11 @@ button:disabled {
 
   .board-wrap {
     width: min(92vw, 560px);
+  }
+
+  .favorite-button {
+    top: 10px;
+    right: -10px;
   }
 
   .mic-button {

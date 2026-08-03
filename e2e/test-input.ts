@@ -3,6 +3,7 @@
 //   - 带 ?test:#testInput 显示,输入整句话回车后提取目标字+语境词并加载
 //   - 回声消歧:播报文本 = 「城,小城夏天的城」(断言 window.lastSpeech)
 //   - 字形数据:localStorage 已缓存 / 拦掉 CDN 后缓存字离线重写 / 查不到的字走「没找到」
+//   - 收藏:空态不显示 / 收藏后出现且刷新保留 / 最近收藏靠左 / 选中重写并带语境朗读 / 取消后消失
 //
 // 跑法:
 //   1. python3 -m http.server 8731
@@ -39,6 +40,9 @@ await page.goto(`${BASE_URL}/?test`, { waitUntil: "networkidle" });
 const visibleWithParam = await page.evaluate(
   () => !document.querySelector<HTMLInputElement>("#testInput")?.hidden,
 );
+const favoriteListHiddenInitially = await page.evaluate(
+  () => document.querySelector<HTMLDivElement>("#favoriteList")?.hidden,
+);
 await page.screenshot({ path: `${out}/05-test-input.png` });
 
 // 输入「小城夏天的城怎么写」回车 -> 提取「城」+语境词「小城夏天」并加载,动画起播,
@@ -55,6 +59,37 @@ await page.screenshot({ path: `${out}/06-test-loaded.png` });
 
 // 字形数据 loader:查过的字应已进 localStorage 缓存(下次免网络)
 const cached = await page.evaluate(() => !!localStorage.getItem("gwx-chardata-2.0:城"));
+
+// 只查询不收藏时列表不出现；点书签后才出现，且语境词随记录保存。
+await page.click("#favoriteBtn");
+await page.waitForSelector("#favoriteList:not([hidden]) .favorite-item", { timeout: 4000 });
+const firstFavorite = await page.locator("#favoriteList .favorite-item").first().textContent();
+const favoriteSpeech = await page.evaluate(() => window.lastSpeech);
+
+// 刷新后收藏还在；第二个字置顶，点击旧字复用加载链并朗读它保存的语境。
+await page.reload({ waitUntil: "networkidle" });
+await page.waitForSelector("#favoriteList .favorite-item", { timeout: 4000 });
+const persistedFavorite = await page.locator("#favoriteList .favorite-item").first().textContent();
+await page.fill("#testInput", "西瓜的西怎么写");
+await page.press("#testInput", "Enter");
+await page.waitForFunction(() => document.title.includes("西"), undefined, { timeout: 20000 });
+await page.click("#favoriteBtn");
+const sortedFavorites = await page.locator("#favoriteList .favorite-item").allTextContents();
+await page.screenshot({ path: `${out}/07-favorites-desktop.png`, fullPage: true });
+await page.setViewportSize({ width: 390, height: 844 });
+await page.screenshot({ path: `${out}/08-favorites-mobile.png`, fullPage: true });
+await page.locator("#favoriteList .favorite-item").filter({ hasText: "城" }).click();
+await page.waitForFunction(() => document.title.includes("城"), undefined, { timeout: 20000 });
+const replaySpeech = await page.evaluate(() => window.lastSpeech);
+await page.click("#favoriteBtn");
+await page.waitForTimeout(220);
+const favoritesAfterRemoval = await page.locator("#favoriteList .favorite-item").allTextContents();
+await page.locator("#favoriteList .favorite-item").filter({ hasText: "西" }).click();
+await page.click("#favoriteBtn");
+await page.waitForTimeout(220);
+const favoriteListHiddenAfterAllRemoval = await page.evaluate(
+  () => document.querySelector<HTMLDivElement>("#favoriteList")?.hidden,
+);
 
 // 离线可用:拦掉所有字形数据请求,缓存过的「城」仍能从 localStorage 加载。
 // 断言用播报文本(成功路径读「城」,失败路径读「网络不好」),不用 is-pause——
@@ -91,9 +126,17 @@ console.log(
       unexpectedErrors,
       hiddenDefault,
       visibleWithParam,
+      favoriteListHiddenInitially,
       title,
       echoSpeech,
       cached,
+      firstFavorite,
+      favoriteSpeech,
+      persistedFavorite,
+      sortedFavorites,
+      replaySpeech,
+      favoritesAfterRemoval,
+      favoriteListHiddenAfterAllRemoval,
       offlineReplay,
       inkAfterMiss,
       titleAfterMiss,
@@ -107,9 +150,17 @@ const ok =
   unexpectedErrors.length === 0 &&
   hiddenDefault === true &&
   visibleWithParam === true &&
+  favoriteListHiddenInitially === true &&
   title.includes("城") &&
   echoSpeech === "城，小城夏天的城" &&
   cached &&
+  firstFavorite === "城" &&
+  favoriteSpeech === "记住啦" &&
+  persistedFavorite === "城" &&
+  sortedFavorites.join("") === "西城" &&
+  replaySpeech === "城，小城夏天的城" &&
+  favoritesAfterRemoval.join("") === "西" &&
+  favoriteListHiddenAfterAllRemoval === true &&
   offlineReplay &&
   inkAfterMiss === 0 &&
   titleAfterMiss.includes("城");
