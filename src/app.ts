@@ -105,11 +105,12 @@ let demoState: DemoState = "idle";
 const brush = new BrushSound(); // 毛笔沙沙声,随书写提按调制
 let auditFavorite: Favorite | null = null;
 let auditTarget: Pick<Favorite, "char" | "context"> | null = null;
+let favoriteUiEnabled = false;
 
 function renderFavorites(removingChar = ""): void {
   const saved = favorites.load();
   favoriteList.replaceChildren();
-  favoriteList.hidden = saved.length === 0;
+  favoriteList.hidden = !favoriteUiEnabled || saved.length === 0;
   for (const favorite of saved) {
     const item = document.createElement("button");
     item.type = "button";
@@ -125,7 +126,7 @@ function renderFavorites(removingChar = ""): void {
 }
 
 function renderFavoriteButton(): void {
-  favoriteBtn.hidden = !currentChar;
+  favoriteBtn.hidden = !favoriteUiEnabled || !currentChar;
   const saved = !!currentChar && favorites.has(currentChar);
   favoriteBtn.classList.toggle("is-favorite", saved);
   favoriteBtn.setAttribute("aria-label", saved ? "取消收藏这个字" : "收藏这个字");
@@ -401,6 +402,7 @@ function resetToIdle(): void {
   totalVt = 0;
   currentChar = "";
   currentContext = "";
+  favoriteUiEnabled = false;
   renderFavoriteButton();
   renderFavorites();
   clearBoard();
@@ -432,7 +434,12 @@ function hideIdleGuidance(): void {
 // 回声消歧:识别到字后把语境词读回去(「城,小城夏天的城」)。孩子不认识
 // 屏幕上的字,听语境词对不对是他唯一能校验同音字错误的通道;顺带让多音字
 // 在词里读出正确读音。
-async function loadCharacter(char: string, context = "", speechPrefix = ""): Promise<void> {
+async function loadCharacter(
+  char: string,
+  context = "",
+  speechPrefix = "",
+  enableFavoriteUi = true,
+): Promise<void> {
   if (!char) return;
 
   const epoch = worldEpoch;
@@ -454,6 +461,7 @@ async function loadCharacter(char: string, context = "", speechPrefix = ""): Pro
 
   currentChar = char;
   currentContext = context;
+  favoriteUiEnabled = enableFavoriteUi;
   renderFavoriteButton();
   renderFavorites();
   document.title = `${char} · 跟我写`;
@@ -688,7 +696,7 @@ renderFavorites();
 // 首屏自我介绍:自动写出按钮例句的答案——「怎么问」(例句)与「会得到什么」
 // (演示)互为问答,孩子看动画即懂,零文字教学。手势前 TTS 被浏览器静默,
 // 由下面的"首次触摸即开口"补上。
-void loadCharacter("城", "小城夏天");
+void loadCharacter("城", "小城夏天", "", false);
 
 // 首次触摸即开口:触摸正是浏览器允许发声的解锁时刻——自动演示静默写完
 // 的字,孩子第一次碰屏幕(任何位置)就读出来。碰的是麦克风则让位:录音流
