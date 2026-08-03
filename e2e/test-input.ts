@@ -30,13 +30,15 @@ page.on("console", (m) => {
 page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 
 // 无 ?test:打字框应隐藏(小朋友正式界面不出现)
-await page.goto(`${BASE_URL}/index.html`, { waitUntil: "networkidle" });
+await page.goto(`${BASE_URL}/index.html`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector("#testInput", { state: "attached" });
 const hiddenDefault = await page.evaluate(
   () => document.querySelector<HTMLInputElement>("#testInput")?.hidden,
 );
 
 // 带 ?test:打字框显示
-await page.goto(`${BASE_URL}/?test`, { waitUntil: "networkidle" });
+await page.goto(`${BASE_URL}/?test`, { waitUntil: "domcontentloaded" });
+await page.waitForSelector("#testInput");
 const visibleWithParam = await page.evaluate(
   () => !document.querySelector<HTMLInputElement>("#testInput")?.hidden,
 );
@@ -67,7 +69,8 @@ const firstFavorite = await page.locator("#favoriteList .favorite-item").first()
 const favoriteSpeech = await page.evaluate(() => window.lastSpeech);
 
 // 刷新后收藏还在；第二个字置顶，点击旧字复用加载链并朗读它保存的语境。
-await page.reload({ waitUntil: "networkidle" });
+await page.reload({ waitUntil: "domcontentloaded" });
+await page.waitForSelector("#testInput");
 await page.waitForSelector("#favoriteList .favorite-item", { timeout: 4000 });
 const persistedFavorite = await page.locator("#favoriteList .favorite-item").first().textContent();
 await page.fill("#testInput", "西瓜的西怎么写");
