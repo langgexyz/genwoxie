@@ -81,6 +81,18 @@ const sortedFavorites = await page.locator("#favoriteList .favorite-item").allTe
 await page.screenshot({ path: `${out}/07-favorites-desktop.png`, fullPage: true });
 await page.setViewportSize({ width: 390, height: 844 });
 await page.screenshot({ path: `${out}/08-favorites-mobile.png`, fullPage: true });
+const mobileBookmark = await page.evaluate(() => {
+  const board = document.querySelector<HTMLElement>(".board-wrap")?.getBoundingClientRect();
+  const button = document.querySelector<HTMLElement>("#favoriteBtn")?.getBoundingClientRect();
+  const outline = document.querySelector<HTMLElement>(".icon-bookmark-outline");
+  const filled = document.querySelector<HTMLElement>(".icon-bookmark-filled");
+  if (!board || !button || !outline || !filled) return null;
+  return {
+    inLowerRight: button.top > board.top + board.height / 2 && button.left > board.left + board.width * 0.75,
+    outlineDisplay: getComputedStyle(outline).display,
+    filledDisplay: getComputedStyle(filled).display,
+  };
+});
 await page.locator("#favoriteList .favorite-item").filter({ hasText: "城" }).click();
 await page.waitForFunction(() => document.title.includes("城"), undefined, { timeout: 20000 });
 const replaySpeech = await page.evaluate(() => window.lastSpeech);
@@ -137,6 +149,7 @@ console.log(
       favoriteSpeech,
       persistedFavorite,
       sortedFavorites,
+      mobileBookmark,
       replaySpeech,
       favoritesAfterRemoval,
       favoriteListHiddenAfterAllRemoval,
@@ -161,6 +174,9 @@ const ok =
   favoriteSpeech === "记住啦" &&
   persistedFavorite === "城" &&
   sortedFavorites.join("") === "西城" &&
+  mobileBookmark?.inLowerRight === true &&
+  mobileBookmark.outlineDisplay === "none" &&
+  mobileBookmark.filledDisplay === "block" &&
   replaySpeech === "城，小城夏天的城" &&
   favoritesAfterRemoval.join("") === "西" &&
   favoriteListHiddenAfterAllRemoval === true &&

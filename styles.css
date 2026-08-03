@@ -120,7 +120,7 @@ button:disabled {
 
 .favorite-button {
   position: absolute;
-  top: 18px;
+  bottom: 18px;
   right: -28px;
   display: grid;
   place-items: center;
@@ -141,7 +141,7 @@ button:disabled {
   transform: scale(0.92);
 }
 
-.icon-bookmark-filled {
+.favorite-button .icon-bookmark-filled {
   display: none;
 }
 
@@ -504,7 +504,7 @@ button:disabled {
   }
 
   .favorite-button {
-    top: 10px;
+    bottom: 18px;
     right: -10px;
   }
 
