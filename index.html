@@ -26,7 +26,29 @@
             <div id="thinkingInk" class="thinking-ink" hidden aria-hidden="true">
               <i></i>
             </div>
-            <button id="favoriteBtn" class="favorite-button" type="button" hidden aria-label="收藏这个字" title="收藏这个字">
+          </div>
+
+          <!-- 次级动作(再看/再听/收藏)只在格子里有字后才出现,空态是死按钮不该展示。
+               三个钮都在格子外这一排:田字格里只准有字,按钮不压笔画。
+               不配文字说明——小朋友不识字,图标+动效才是他能读的语言。 -->
+          <div id="boardControls" class="board-controls" hidden>
+            <button id="playPauseBtn" class="round-button" type="button" aria-label="再写一遍" title="再写一遍">
+              <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
+                <polygon points="7.5 4.5 19.5 12 7.5 19.5" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
+              </svg>
+              <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="5.6" y="4.5" width="4.6" height="15" rx="2" fill="currentColor" />
+                <rect x="13.8" y="4.5" width="4.6" height="15" rx="2" fill="currentColor" />
+              </svg>
+            </button>
+            <button id="speakBtn" class="round-button" type="button" aria-label="再读一遍" title="再读一遍">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11.2 4.9 7 8.3H4.4c-.8 0-1.4.6-1.4 1.4v4.6c0 .8.6 1.4 1.4 1.4H7l4.2 3.4c.6.5 1.4 0 1.4-.7V5.6c0-.7-.9-1.2-1.4-.7Z" fill="currentColor" />
+                <path class="spk-arc spk-arc1" d="M15.6 8.7a4.8 4.8 0 0 1 0 6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+                <path class="spk-arc spk-arc2" d="M18.5 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              </svg>
+            </button>
+            <button id="favoriteBtn" class="round-button favorite-button" type="button" hidden aria-label="收藏这个字" title="收藏这个字">
               <svg class="icon icon-bookmark-outline" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M7 3.5h10c.8 0 1.5.7 1.5 1.5v15.7L12 17.2l-6.5 3.5V5c0-.8.7-1.5 1.5-1.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
               </svg>
@@ -34,32 +56,6 @@
                 <path d="M7 3.5h10c.8 0 1.5.7 1.5 1.5v15.7L12 17.2l-6.5 3.5V5c0-.8.7-1.5 1.5-1.5Z" fill="currentColor" />
               </svg>
             </button>
-          </div>
-
-          <!-- 次级动作(再看/再听)只在格子里有字后才出现,空态是死按钮不该展示 -->
-          <div id="boardControls" class="board-controls" hidden>
-            <div class="control-item">
-              <button id="playPauseBtn" class="round-button" type="button" aria-label="再写一遍" title="再写一遍">
-                <svg class="icon icon-play" viewBox="0 0 24 24" aria-hidden="true">
-                  <polygon points="7.5 4.5 19.5 12 7.5 19.5" fill="currentColor" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" />
-                </svg>
-                <svg class="icon icon-pause" viewBox="0 0 24 24" aria-hidden="true">
-                  <rect x="5.6" y="4.5" width="4.6" height="15" rx="2" fill="currentColor" />
-                  <rect x="13.8" y="4.5" width="4.6" height="15" rx="2" fill="currentColor" />
-                </svg>
-              </button>
-              <span class="control-caption">再写一遍</span>
-            </div>
-            <div class="control-item">
-              <button id="speakBtn" class="round-button" type="button" aria-label="再读一遍" title="再读一遍">
-                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M11.2 4.9 7 8.3H4.4c-.8 0-1.4.6-1.4 1.4v4.6c0 .8.6 1.4 1.4 1.4H7l4.2 3.4c.6.5 1.4 0 1.4-.7V5.6c0-.7-.9-1.2-1.4-.7Z" fill="currentColor" />
-                  <path class="spk-arc spk-arc1" d="M15.6 8.7a4.8 4.8 0 0 1 0 6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                  <path class="spk-arc spk-arc2" d="M18.5 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
-                </svg>
-              </button>
-              <span class="control-caption">再读一遍</span>
-            </div>
           </div>
         </div>
 

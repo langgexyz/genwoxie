@@ -70,6 +70,9 @@ button:disabled {
   place-items: center;
   flex: 1;
   min-height: 0;
+  /* 底部留出绝对定位的那一排控件:留白够宽,格子永远在按钮之上,
+     按钮不压纸面(#41 前书签就是压在格内右下角挡住笔画的) */
+  padding: 14px 0 84px;
   border-radius: 18px;
   background:
     linear-gradient(#fff, #fff) padding-box,
@@ -79,7 +82,8 @@ button:disabled {
 
 .board-wrap {
   position: relative;
-  width: min(64vh, 86vw, 640px);
+  /* vh 系数要留得住 practice-shell 的上下留白,否则格子会长到按钮那一排下面去 */
+  width: min(56vh, 86vw, 640px);
   aspect-ratio: 1;
 }
 
@@ -118,69 +122,18 @@ button:disabled {
   pointer-events: none;
 }
 
-.favorite-button {
-  position: absolute;
-  bottom: 26px;
-  right: 26px;
-  display: grid;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  border: 3px solid #fff;
-  border-radius: 50%;
-  color: var(--accent);
-  background: var(--paper);
-  box-shadow: 0 7px 16px rgb(37 49 66 / 0.16);
-}
-
-.favorite-button[hidden] {
-  display: none;
-}
-
-.favorite-button:active {
-  transform: scale(0.92);
-}
-
-.favorite-button .icon-bookmark-filled {
-  display: none;
-}
-
-.favorite-button .icon {
-  color: var(--accent);
-}
-
-.favorite-button.is-favorite .icon-bookmark-outline {
-  display: none;
-}
-
-.favorite-button.is-favorite .icon-bookmark-filled {
-  display: block;
-}
-
 .board-controls {
   position: absolute;
   bottom: 10px;
   left: 50%;
   display: flex;
-  gap: 26px;
+  align-items: center;
+  gap: 22px;
   transform: translateX(-50%);
 }
 
 .board-controls[hidden] {
   display: none;
-}
-
-.control-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-}
-
-.control-caption {
-  font-size: 13px;
-  color: var(--muted);
-  user-select: none;
 }
 
 .round-button {
@@ -195,6 +148,35 @@ button:disabled {
 
 .round-button:active {
   transform: scale(0.94);
+}
+
+/* 收藏是"状态钮"不是"动作钮":同排同尺寸,但用纸色底+主题色书签图标跟
+   两个深色动作钮区分开(空心=还没收藏,实心=已在收藏里)。
+   写在 .round-button 之后:同优先级靠顺序覆盖底色。 */
+.favorite-button {
+  border: 2px solid rgb(21 122 110 / 0.28);
+  background: var(--paper);
+  box-shadow: 0 8px 18px rgb(37 49 66 / 0.14);
+}
+
+.favorite-button[hidden] {
+  display: none;
+}
+
+.favorite-button .icon {
+  color: var(--accent);
+}
+
+.favorite-button .icon-bookmark-filled {
+  display: none;
+}
+
+.favorite-button.is-favorite .icon-bookmark-outline {
+  display: none;
+}
+
+.favorite-button.is-favorite .icon-bookmark-filled {
+  display: block;
 }
 
 /* SVG 图标:统一几何,颜色随按钮前景色 */
@@ -497,17 +479,12 @@ button:disabled {
 
   .practice-shell {
     flex: 0 0 auto;
-    /* 底部留出绝对定位的播放/喇叭控件的位置 */
-    padding: 14px 0 96px;
+    /* 底部留出绝对定位的一排控件的位置(56 钮 + 上下呼吸,无文字说明) */
+    padding: 14px 0 78px;
   }
 
   .board-wrap {
     width: min(92vw, 560px);
-  }
-
-  .favorite-button {
-    bottom: 26px;
-    right: 22px;
   }
 
   .mic-button {

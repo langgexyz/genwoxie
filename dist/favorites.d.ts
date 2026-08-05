@@ -13,4 +13,5 @@ export interface StorageLike {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
 }
+export declare function hasStoredFavorites(storage: StorageLike | null): boolean;
 export declare function createFavoriteStore(storage: StorageLike | null, now?: () => number): FavoriteStore;
