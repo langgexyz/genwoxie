@@ -18,6 +18,17 @@ export interface StorageLike {
 
 const STORAGE_KEY = "gwx-favorites-1";
 
+// 这台浏览器是否已经写过收藏(哪怕后来清空成 [])。用来区分「从没用过收藏」与
+// 「用过并主动清空」:只有前者才种演示字,取消掉的收藏刷新后不复活。
+export function hasStoredFavorites(storage: StorageLike | null): boolean {
+  if (!storage) return false;
+  try {
+    return storage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
 function sortNewest(favorites: Favorite[]): Favorite[] {
   return [...favorites].sort((a, b) => b.savedAt - a.savedAt);
 }

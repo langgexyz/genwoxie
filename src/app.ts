@@ -12,7 +12,7 @@ import { loadCharacterData, type CharacterData } from "./chardata.js";
 import { HoldRecorder, recordingSupported } from "./recorder.js";
 import { pollAuditSignal, probeUnderstandApi, requestUnderstand } from "./understand.js";
 import { BrushSound } from "./brushsound.js";
-import { createFavoriteStore, type Favorite } from "./favorites.js";
+import { createFavoriteStore, hasStoredFavorites, type Favorite } from "./favorites.js";
 
 const BOARD = 640;
 const PADDING = 50;
@@ -87,6 +87,10 @@ const favoriteBtn = mustQuery<HTMLButtonElement>(document, "#favoriteBtn");
 const favoriteList = mustQuery<HTMLDivElement>(document, "#favoriteList");
 const favorites = createFavoriteStore(window.localStorage);
 
+// 首屏自动演示的字 = 麦克风按钮例句里的那个字(问法与答案互为问答)。
+const DEMO_CHAR = "城";
+const DEMO_CONTEXT = "小城夏天";
+
 const maybeCtx = canvas.getContext("2d");
 if (!maybeCtx) throw new Error("2d canvas context unavailable");
 const ctx = maybeCtx;
@@ -105,12 +109,11 @@ let demoState: DemoState = "idle";
 const brush = new BrushSound(); // 毛笔沙沙声,随书写提按调制
 let auditFavorite: Favorite | null = null;
 let auditTarget: Pick<Favorite, "char" | "context"> | null = null;
-let favoriteUiEnabled = false;
 
 function renderFavorites(removingChar = ""): void {
   const saved = favorites.load();
   favoriteList.replaceChildren();
-  favoriteList.hidden = !favoriteUiEnabled || saved.length === 0;
+  favoriteList.hidden = saved.length === 0;
   for (const favorite of saved) {
     const item = document.createElement("button");
     item.type = "button";
@@ -125,13 +128,13 @@ function renderFavorites(removingChar = ""): void {
   }
 }
 
+// 书签只讲真话:显示的收藏态永远等于 store 里的收藏态(含首屏自动演示的字)。
 function renderFavoriteButton(): void {
   favoriteBtn.hidden = !currentChar;
   const saved = !!currentChar && favorites.has(currentChar);
-  const showSaved = favoriteUiEnabled && saved;
-  favoriteBtn.classList.toggle("is-favorite", showSaved);
-  favoriteBtn.setAttribute("aria-label", showSaved ? "取消收藏这个字" : "收藏这个字");
-  favoriteBtn.title = showSaved ? "取消收藏这个字" : "收藏这个字";
+  favoriteBtn.classList.toggle("is-favorite", saved);
+  favoriteBtn.setAttribute("aria-label", saved ? "取消收藏这个字" : "收藏这个字");
+  favoriteBtn.title = saved ? "取消收藏这个字" : "收藏这个字";
 }
 
 function applyGlyphTransform(): void {
@@ -403,7 +406,6 @@ function resetToIdle(): void {
   totalVt = 0;
   currentChar = "";
   currentContext = "";
-  favoriteUiEnabled = false;
   renderFavoriteButton();
   renderFavorites();
   clearBoard();
@@ -435,12 +437,7 @@ function hideIdleGuidance(): void {
 // 回声消歧:识别到字后把语境词读回去(「城,小城夏天的城」)。孩子不认识
 // 屏幕上的字,听语境词对不对是他唯一能校验同音字错误的通道;顺带让多音字
 // 在词里读出正确读音。
-async function loadCharacter(
-  char: string,
-  context = "",
-  speechPrefix = "",
-  enableFavoriteUi = true,
-): Promise<void> {
+async function loadCharacter(char: string, context = "", speechPrefix = ""): Promise<void> {
   if (!char) return;
 
   const epoch = worldEpoch;
@@ -462,7 +459,6 @@ async function loadCharacter(
 
   currentChar = char;
   currentContext = context;
-  favoriteUiEnabled = enableFavoriteUi;
   renderFavoriteButton();
   renderFavorites();
   document.title = `${char} · 跟我写`;
@@ -669,9 +665,7 @@ playPauseBtn.addEventListener("click", togglePlayPause);
 speakBtn.addEventListener("click", () => speakOnce(buildSpeechText(currentChar, currentContext)));
 favoriteBtn.addEventListener("click", () => {
   if (!currentChar) return;
-  const wasAutoDemo = !favoriteUiEnabled;
-  favoriteUiEnabled = true;
-  if (!wasAutoDemo && favorites.has(currentChar)) {
+  if (favorites.has(currentChar)) {
     favorites.remove(currentChar);
     if (auditTarget?.char === currentChar && auditTarget.context === currentContext) auditFavorite = null;
     renderFavoriteButton();
@@ -694,12 +688,17 @@ window.loadCharacter = loadCharacter;
 
 void setupVoiceInput();
 setupTestInput();
+
+// 首屏就把「收藏」这件事摆出来:第一次打开的浏览器把演示字种进收藏,于是
+// 书签是实心的、下方收藏条里有这个字——不用文字解释,一眼看得见收藏长什么样。
+// 只种一次:用户取消后 storage 里留下空数组,刷新不会复活(hasStoredFavorites)。
+if (!hasStoredFavorites(window.localStorage)) favorites.save(DEMO_CHAR, DEMO_CONTEXT);
 renderFavorites();
 
 // 首屏自我介绍:自动写出按钮例句的答案——「怎么问」(例句)与「会得到什么」
 // (演示)互为问答,孩子看动画即懂,零文字教学。手势前 TTS 被浏览器静默,
 // 由下面的"首次触摸即开口"补上。
-void loadCharacter("城", "小城夏天", "", false);
+void loadCharacter(DEMO_CHAR, DEMO_CONTEXT);
 
 // 首次触摸即开口:触摸正是浏览器允许发声的解锁时刻——自动演示静默写完
 // 的字,孩子第一次碰屏幕(任何位置)就读出来。碰的是麦克风则让位:录音流

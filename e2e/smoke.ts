@@ -2,7 +2,8 @@
 // -> 验证笔顺动画/暂停/演示完整字留存。
 //
 // 跑法:
-//   1. 起静态服务: python3 -m http.server 8731
+//   1. 起服务: MOCK_UNDERSTAND=1 npm run dev
+//      (要真 server 不用静态 server:页面开局探 /api/health,静态 server 那一下 404 会算进 errors)
 //   2. npm run e2e     (或单跑: node --experimental-strip-types e2e/smoke.ts)
 //      PLAYWRIGHT=<path> 指定 playwright 入口,BASE_URL=<url> 指定服务地址
 //
@@ -76,11 +77,23 @@ await page.waitForFunction(
 );
 await page.screenshot({ path: `${out}/02-animating.png` });
 
-// 出字态契约:带文字标签的次级控件出现
-const loadedState = await page.evaluate(() => ({
-  controlsVisible: document.querySelector<HTMLElement>("#boardControls")?.hidden === false,
-  captions: [...document.querySelectorAll(".control-caption")].map((el) => el.textContent),
-}));
+// 出字态契约:次级控件出现,且这一排是三个纯图标圆钮(再写/再读/收藏)——
+// 不带文字说明(小朋友不识字),也不许有任何钮压在田字格上。
+const loadedState = await page.evaluate(() => {
+  const board = document.querySelector<HTMLElement>(".board-wrap")?.getBoundingClientRect();
+  const buttons = [...document.querySelectorAll<HTMLElement>("#boardControls .round-button")];
+  return {
+    controlsVisible: document.querySelector<HTMLElement>("#boardControls")?.hidden === false,
+    captionCount: document.querySelectorAll(".control-caption").length,
+    controlIds: buttons.map((el) => el.id),
+    overlapsBoard: !board
+      ? true
+      : buttons.some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < board.right && r.right > board.left && r.top < board.bottom && r.bottom > board.top;
+        }),
+  };
+});
 
 // 点暂停:按钮应翻回播放三角(is-pause 移除)——事件驱动等待,不用固定 sleep
 await page.click("#playPauseBtn");
@@ -132,8 +145,29 @@ const micDisabled = await page.evaluate(
   () => document.querySelector<HTMLButtonElement>("#micBtn")?.disabled,
 );
 
+// 手机视口的首屏 = 小朋友(和家长)真正看到的那一屏(微信里打开)。
+// 首屏契约:演示字默认已收藏(实心书签+收藏条里有它),格子里只有字。
+await page.setViewportSize({ width: 390, height: 844 });
+await page.waitForTimeout(200);
+const mobileFirstScreen = await page.evaluate(() => {
+  const board = document.querySelector<HTMLElement>(".board-wrap")?.getBoundingClientRect();
+  const buttons = [...document.querySelectorAll<HTMLElement>("#boardControls .round-button")];
+  const list = document.querySelector<HTMLDivElement>("#favoriteList");
+  return {
+    bookmarkSaved: document.querySelector("#favoriteBtn")?.classList.contains("is-favorite"),
+    listChars: [...(list?.querySelectorAll(".favorite-item") ?? [])].map((el) => el.textContent),
+    overlapsBoard: !board
+      ? true
+      : buttons.some((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < board.right && r.right > board.left && r.top < board.bottom && r.bottom > board.top;
+        }),
+  };
+});
+await page.screenshot({ path: `${out}/06-mobile-first-screen.png`, fullPage: true });
+
 console.log(
-  JSON.stringify({ errors, ink, title, pausedShowsPlay, micDisabled, firstEntry, firstTouchSpoke, loadedState, speakingShown, speakingCleared }, null, 2),
+  JSON.stringify({ errors, ink, title, pausedShowsPlay, micDisabled, firstEntry, firstTouchSpoke, loadedState, speakingShown, speakingCleared, mobileFirstScreen }, null, 2),
 );
 
 const ok =
@@ -147,6 +181,11 @@ const ok =
   firstEntry.hintGone &&
   firstTouchSpoke &&
   loadedState.controlsVisible &&
-  loadedState.captions.join(",") === "再写一遍,再读一遍";
+  loadedState.captionCount === 0 &&
+  loadedState.controlIds.join(",") === "playPauseBtn,speakBtn,favoriteBtn" &&
+  loadedState.overlapsBoard === false &&
+  mobileFirstScreen.bookmarkSaved === true &&
+  mobileFirstScreen.listChars.join("") === "城" &&
+  mobileFirstScreen.overlapsBoard === false;
 await browser.close();
 process.exit(ok ? 0 : 1);
